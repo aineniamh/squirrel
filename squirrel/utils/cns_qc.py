@@ -76,7 +76,7 @@ def get_path_to_root(treefile):
     phylo path from root to tip
 
     """
-    my_tree=bt.loadNexus(treefile,absoluteTime=False)
+    my_tree=bt.load_nexus(treefile,treeType="divergence",absoluteTime=False)
     root_node = ""
     for k in my_tree.Objects:
         current_node = k
@@ -214,7 +214,7 @@ def flag_convergence(treefile, branch_snp_dict):
     snp_to_branch = collections.defaultdict(set)
     branch_convergence = collections.defaultdict(set)
 
-    my_tree=bt.loadNewick(treefile,absoluteTime=False)
+    my_tree=bt.load_newick(treefile,treeType="divergence")
 
     for k in my_tree.Objects:
         current_node = k
@@ -252,7 +252,7 @@ def make_reversion_tree_figure(outfile,branch_snps,branch_reversions,will_be_rev
     
     branch_snps_dict = read_in_branch_snps(branch_snps)
 
-    my_tree=bt.loadNewick(treefile,absoluteTime=False)
+    my_tree=bt.load_newick(treefile,treeType="divergence")
 
     
     r2t = 200000*my_tree.treeHeight #rough number of snps root to tip
@@ -282,15 +282,15 @@ def make_reversion_tree_figure(outfile,branch_snps,branch_reversions,will_be_rev
     c_func=lambda k: "dimgrey"
 
     increment = my_tree.treeHeight/150
-    my_tree.plotTree(ax,x_attr=x_attr) ## plot branches
-    my_tree.plotPoints(ax,size=s_func,colour=c_func,x_attr=x_attr) ## plot circles at tips
+    my_tree.plot_tree(ax,xCoordinateFxn=x_attr) ## plot branches
+    my_tree.plot_points(ax,pointSizeFxn=s_func,colourFxn=c_func,xCoordinateFxn=x_attr) ## plot circles at tips
     mpl.rcParams['font.family'] = 'sans-serif'
 
     target_func=lambda k: k.is_leaf() ## which branches will be annotated
     text_func=lambda k: k.name ## what text is plotted
     text_x_attr=lambda k: k.height+(increment*4) ## where x coordinate for text is
 
-    my_tree.addText(ax,x_attr=text_x_attr,target=target_func,text=text_func) #
+    my_tree.plot_text(ax,xCoordinateFxn=text_x_attr,targetFxn=target_func,textContentFxn=text_func) #
     
     for k in my_tree.Objects:
         current_node = k
@@ -362,7 +362,7 @@ def make_convergence_tree_figure(outfile,branch_snps,branch_convergence,treefile
     
     branch_snps_dict = read_in_branch_snps(branch_snps)
 
-    my_tree=bt.loadNewick(treefile,absoluteTime=False)
+    my_tree=bt.load_newick(treefile,treeType="divergence")
     r2t = 200000*my_tree.treeHeight #rough number of snps root to tip
     increment = my_tree.treeHeight/(r2t*1.5) # divide the tree height by about twice the num of r2t snps
     # print(w,h)
@@ -390,15 +390,15 @@ def make_convergence_tree_figure(outfile,branch_snps,branch_convergence,treefile
     c_func=lambda k: "dimgrey"
 
     increment = my_tree.treeHeight/150
-    my_tree.plotTree(ax,x_attr=x_attr) ## plot branches
-    my_tree.plotPoints(ax,size=s_func,colour=c_func,x_attr=x_attr) ## plot circles at tips
+    my_tree.plot_tree(ax,xCoordinateFxn=x_attr) ## plot branches
+    my_tree.plot_points(ax,pointSizeFxn=s_func,colourFxn=c_func,xCoordinateFxn=x_attr) ## plot circles at tips
     mpl.rcParams['font.family'] = 'sans-serif'
 
     target_func=lambda k: k.is_leaf() ## which branches will be annotated
     text_func=lambda k: k.name ## what text is plotted
     text_x_attr=lambda k: k.height+(increment*4) ## where x coordinate for text is
 
-    my_tree.addText(ax,x_attr=text_x_attr,target=target_func,text=text_func) #
+    my_tree.plot_text(ax,xCoordinateFxn=text_x_attr,targetFxn=target_func,textContentFxn=text_func) #
     
     for k in my_tree.Objects:
         current_node = k
