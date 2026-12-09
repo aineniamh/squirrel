@@ -6,7 +6,8 @@ channels:
 dependencies:
   - biopython>=1.74
   - minimap2>=2.16
-  - python>=3.10
+  - python>=3.10,<3.14  # scikit-learn 1.7.1 (pinned for the randomForest_v2.joblib model) has no 3.14 builds
+  - scikit-learn=1.7.1
   - snakemake-minimal~=9.13
   - matplotlib>=3.3.1
   - gofasta
