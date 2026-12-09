@@ -70,7 +70,8 @@ OUTGROUP_DICT = {
     "cladeii":["KJ642613|human|DRC|Equateur|1970-09-01"],
     "cladeiia":["KJ642613|human|DRC|Equateur|1970-09-01"],
     "cladeiib":["KJ642615|human|Nigeria||1978"],
-    "split":["KJ642615|human|Nigeria||1978"]
+    "split":["KJ642615|human|Nigeria||1978"],
+    "panclade":["KJ642613|human|DRC|Equateur|1970-09-01"]
 }
 
 VALUE_OUTFILE_STEM = "sequences"

@@ -4,6 +4,7 @@ from Bio import SeqIO
 from Bio.Seq import Seq
 import csv
 from squirrel.utils.log_colours import green,cyan
+import squirrel.utils.reconstruction_functions as recon
 
 rule all:
     input:
@@ -14,7 +15,8 @@ rule iqtree:
         aln = config[KEY_OUTFILE]
     params:
         outgroup = config[KEY_OUTGROUP_STRING],
-        threads = config[KEY_PHYLO_THREADS]
+        threads = config[KEY_PHYLO_THREADS],
+        bootstrap = lambda wildcards, input: recon.iqtree_bootstrap_option(input.aln)
     output:
         temp_aln = os.path.join(config[KEY_TEMPDIR],f"iqtree.fasta"),
         tree = os.path.join(config[KEY_TEMPDIR],f"iqtree.fasta.treefile")
@@ -27,6 +29,7 @@ rule iqtree:
                 -nt {params.threads} \
                 -blmin  0.0000000001 \
                 -redo \
+                {params.bootstrap} \
                 -o '{params.outgroup}' 
         """
 
@@ -42,11 +45,12 @@ rule prune_outgroup:
         outgroup = config[KEY_OUTGROUP_SENTENCE]
     output:
         tree = os.path.join(config[KEY_OUTDIR],config[KEY_PHYLOGENY])
-    shell:
-        """
+    run:
+        shell("""
         cd  {params.tempdir:q} &&
         jclusterfunk prune  -i "{params.treefile}" \
                             -o "{params.temp_outtree}" \
-                            -t '{params.outgroup}' &&
-        cp {params.temp_outtree:q} {output.tree:q}
-        """
+                            -t '{params.outgroup}'
+        """)
+        # iqtree node labels are Node3/100 (name/UFboot); split them so names match the state file
+        recon.split_tree_support_labels(os.path.join(params.tempdir,params.temp_outtree),output.tree)

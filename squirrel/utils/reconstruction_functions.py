@@ -12,6 +12,7 @@ from datetime import date
 import datetime as dt
 
 import csv
+import re
 
 import baltic as bt
 from scipy import stats
@@ -35,6 +36,59 @@ new_rc_params = {'text.usetex': False,
 }
 mpl.rcParams.update(new_rc_params)
 plt.rcParams['font.family'] = 'Helvetica'
+
+UFBOOT_REPLICATES = 1000
+
+def iqtree_bootstrap_option(alignment, replicates=UFBOOT_REPLICATES):
+    """IQ-TREE ultrafast bootstrap flag, omitted when there are too few sequences (IQ-TREE needs >= 4)."""
+    num_seqs = sum(1 for _ in SeqIO.parse(alignment, "fasta"))
+    if num_seqs < 4:
+        return ""
+    return f"-B {replicates}"
+
+def split_iqtree_node_label(label):
+    """
+    IQ-TREE writes internal node labels as name/support, e.g. Node3/100 (-asr -B)
+    or Node3/98.2/100 (-asr -alrt -B), or just the support values without -asr.
+    Returns the node name (or None) and a dict of support values.
+    """
+    parts = label.split("/")
+    name = None
+    try:
+        float(parts[0])
+    except ValueError:
+        name = parts.pop(0)
+
+    support_names = {1: ["UFboot"], 2: ["SH_aLRT", "UFboot"]}.get(len(parts), [])
+    support = {}
+    for support_name, value in zip(support_names, parts):
+        try:
+            support[support_name] = float(value)
+        except ValueError:
+            pass
+    return name, support
+
+def split_tree_support_labels(intree, outtree):
+    """
+    Rewrites the [&label="Node3/100"] comments in a jclusterfunk nexus tree
+    as [&label="Node3",UFboot=100] so node names match the iqtree state file
+    and support values are kept as their own annotation.
+    """
+    def reformat(match):
+        name, support = split_iqtree_node_label(match.group(1))
+        annotations = []
+        if name:
+            annotations.append(f'label="{name}"')
+        annotations.extend(f"{k}={v:g}" for k, v in support.items())
+        if not annotations:
+            return ""
+        return "[&" + ",".join(annotations) + "]"
+
+    with open(intree, "r") as f:
+        tree_string = f.read()
+    tree_string = re.sub(r'\[&label="?([^"\],]+)"?\]', reformat, tree_string)
+    with open(outtree, "w") as fw:
+        fw.write(tree_string)
 
 def get_node_states_all_sites(state_file,alignment):
     
@@ -118,7 +172,7 @@ def load_unambiguous_varying_sites(infile):
     return node_states_diff
 
 def map_site_changes_to_branches(treefile, outfile,node_states,node_states_diff): 
-    my_tree=bt.loadNewick(treefile,absoluteTime=False)
+    my_tree=bt.load_newick(treefile,treeType="divergence")
     last_node = ""
     current_node = ""
 
@@ -223,7 +277,7 @@ def get_fig_height(alignment):
 def make_reconstruction_tree_figure_w_labels(outfile,branch_snps,treefile,point_style,justification,w=None,h=None):
     branch_snps_dict = read_in_branch_snps(branch_snps)
     
-    my_tree=bt.loadNewick(treefile,absoluteTime=False)
+    my_tree=bt.load_newick(treefile,treeType="divergence")
     plt.switch_backend('Agg') 
 
 
@@ -262,15 +316,15 @@ def make_reconstruction_tree_figure_w_labels(outfile,branch_snps,treefile,point_
 
     fig,ax = plt.subplots(figsize=(width,height),facecolor='w')
 
-    my_tree.plotTree(ax,x_attr=x_attr) ## plot branches
-    my_tree.plotPoints(ax,size=s_func,colour=c_func,x_attr=x_attr) ## plot circles at tips
+    my_tree.plot_tree(ax,xCoordinateFxn=x_attr) ## plot branches
+    my_tree.plot_points(ax,pointSizeFxn=s_func,colourFxn=c_func,xCoordinateFxn=x_attr) ## plot circles at tips
     mpl.rcParams['font.family'] = 'sans-serif'
     
     target_func=lambda k: k.is_leaf() ## which branches will be annotated
     text_func=lambda k: k.name ## what text is plotted
     text_x_attr=lambda k: k.height+(increment*4) ## where x coordinate for text is
 
-    my_tree.addText(ax,x_attr=text_x_attr,target=target_func,text=text_func) #
+    my_tree.plot_text(ax,xCoordinateFxn=text_x_attr,targetFxn=target_func,textContentFxn=text_func) #
 
     
     for k in my_tree.Objects:
@@ -846,7 +900,7 @@ def get_branch_snps(branch, branch_snps_dict):
 def annotate_tree(outtree,branch_snps,treefile):
     
     branch_snps_dict = read_in_branch_snps(branch_snps)
-    my_tree=bt.loadNexus(treefile,absoluteTime=False)
+    my_tree=bt.load_nexus(treefile,treeType="divergence",absoluteTime=False)
         
     for k in my_tree.Objects:
         if k.branchType == "leaf":
@@ -876,7 +930,10 @@ def annotate_tree(outtree,branch_snps,treefile):
                     if node.traits["label"] == "Node1":
                         continue
 
-                    local_parent_name = node.parent.traits["label"]
+                    # baltic>=1.0 subtrees carry an unlabelled stem node above the subtree root; skip it
+                    local_parent_name = node.parent.traits.get("label")
+                    if local_parent_name is None:
+                        continue
                     local_branch_name= f"{local_parent_name}_{node.traits['label']}"
 
                     if node.branchType == 'leaf':
@@ -915,6 +972,6 @@ def annotate_tree(outtree,branch_snps,treefile):
         k.traits["branch_proportion"] = branch_prop
 
     with open(outtree,"w") as fw:
-        to_write = my_tree.toString(nexus=True,verbose=False)
+        to_write = my_tree.to_string(nexus=True)
         fw.write(to_write)
 
