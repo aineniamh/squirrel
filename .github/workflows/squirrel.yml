@@ -9,6 +9,7 @@ jobs:
     name: squirrel test on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: ["ubuntu-latest","macos-latest"]
     steps:
@@ -23,7 +24,10 @@ jobs:
       - name: Install squirrel
         run: pip install -e ".[test]"
       - name: Check squirrel version
-        run: squirrel --version
+        run: |
+          squirrel --version
+          gofasta --version
+          minimap2 --version
       - name: Run unit tests
         run: pytest -v -m "not integration"
       - name: Run integration tests

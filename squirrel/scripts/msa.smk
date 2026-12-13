@@ -4,6 +4,7 @@ from Bio import SeqIO
 from Bio.Seq import Seq
 import csv
 from squirrel.utils.log_colours import green,cyan
+from squirrel.utils.gofasta import to_multi_align_command
 from squirrel.utils.masking import mask_alignment
 import collections
 
@@ -36,15 +37,12 @@ rule align_to_reference:
         shell_command =  """ | awk '{{ if ($0 !~ /^>/) {{ gsub("-", "",$0); }} print $0; }}'   | \
             awk '{{ {{ gsub(" ", "_",$0); }} {{ gsub(",", "_",$0); }} print $0; }}'  | \
             minimap2 -a -x asm20 -rmq=no --junc-bonus=0 --for-only --sam-hit-only --secondary=no --score-N=0  -t  {workflow.cores} {input.reference:q} - -o {params.sam:q} &> {log:q}
-            gofasta sam toMultiAlign \
-                -s {params.sam:q} \
-                -t {workflow.cores} \
-                --reference {input.reference:q} \
-                --trimstart {params.trim_start} \
-                --trimend {params.trim_end} \
-                --trim \
-                --pad -o '{output.fasta}' &> {log:q}
             """
+        # gofasta 1.x and 2.x take different toMultiAlign flags; build the right one
+        gofasta_command = to_multi_align_command(params.sam, output.fasta, input.reference,
+                                                 params.trim_start, params.trim_end, workflow.cores)
+        # escape braces so snakemake's shell() formatting leaves the command untouched
+        shell_command += "            " + gofasta_command.replace("{","{{").replace("}","}}") + " >> {log:q} 2>&1\n"
 
         shell_command = "cat \"{input.fasta}\"" + shell_command
         shell(shell_command)

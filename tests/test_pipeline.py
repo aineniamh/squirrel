@@ -35,8 +35,21 @@ def chars_at(seq, ch):
     return [i + 1 for i, c in enumerate(seq) if c == ch]
 
 
+def rule_logs(result):
+    """Contents of any snakemake rule log files mentioned in the output (e.g. the minimap2/gofasta log)."""
+    import re
+    text = ""
+    for path in sorted(set(re.findall(r"log: (\S+\.log)", result.stdout + result.stderr))):
+        if os.path.exists(path):
+            with open(path) as f:
+                text += f"\n--- {path} ---\n{f.read()[-3000:]}"
+    return text
+
+
 def assert_success(result):
-    assert result.returncode == 0, f"squirrel failed:\nSTDOUT:\n{result.stdout[-3000:]}\nSTDERR:\n{result.stderr[-3000:]}"
+    assert result.returncode == 0, (
+        f"squirrel failed:\nSTDOUT:\n{result.stdout[-3000:]}\nSTDERR:\n{result.stderr[-3000:]}"
+        f"\nRULE LOGS:{rule_logs(result)}")
 
 
 # ---------------------------------------------------------------------------
@@ -175,6 +188,20 @@ def test_seq_qc_alignment_only(tmp_path_factory):
         assert row["flag_type"] == "alignment"
     assert (outdir / "suggested_to_exclude.csv").exists()
     assert (outdir / "cI_test.with_og.report.html").exists()
+
+
+@requires_alignment_tools
+def test_clade_split(tmp_path):
+    """--clade split runs the clade assignment alignment (clade.smk) then one alignment per clade."""
+    r = run_squirrel([os.path.join(EXAMPLE_DIR, "varied_test.fasta"), "--clade", "split", "-o", str(tmp_path / "out")],
+                     tmp_path)
+    assert_success(r)
+    out = tmp_path / "out"
+    rows = read_csv(out / "assignment_report.csv")
+    assert rows and all(row["prediction"] for row in rows)
+    for clade in ["cladei", "cladeii"]:
+        seqs = read_fasta(out / f"varied_test.{clade}.aln.fasta")
+        assert seqs and len({len(s) for s in seqs.values()}) == 1
 
 
 # ---------------------------------------------------------------------------
