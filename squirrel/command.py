@@ -42,7 +42,8 @@ def main(sysargs = sys.argv[1:]):
     a_group.add_argument("--assembly-refs",action="store",help="References to check for `calls to reference` against.")
     a_group.add_argument("--no-mask",action="store_true",help="Skip masking of repetitive regions. Default: masks repeat regions")
     a_group.add_argument("--no-itr-mask",action="store_true",help="Skip masking of end ITR. Default: masks ITR")
-    a_group.add_argument("--additional-mask",action="store",help="Masking additional sites provided as a csv. Needs columns `Maximum` and `Minimum` in 1-base.")
+    a_group.add_argument("--additional-mask",action="store",help="Masking additional sites provided as a csv, masked with `?`. Needs columns `Maximum` and `Minimum` in 1-base. If supplying a squirrel `suggested_mask.csv`, only alignment-related flags (clustered_snps, N_adjacent, gap_adjacent) are masked by default.")
+    a_group.add_argument("--mask-phylo-flags",action="store_true",help="Also mask phylogenetic flags (reversion, convergent_snp) when supplying a squirrel `suggested_mask.csv` to `--additional-mask`. Default: only mask alignment-related flags")
     a_group.add_argument("--sequence-mask",action="store",help="Mask sites in specific sequences in the alignment as a csv, rather than the whole alignment column. Needs `sequence` and `site` (1-based) column.")
     a_group.add_argument("-ex","--exclude",action="store",help="Supply a csv file listing sequences that should be excluded from the analysis.")
     a_group.add_argument("--extract-cds",action="store_true",help="Extract coding sequences based on coordinates in the reference")
@@ -130,7 +131,7 @@ def main(sysargs = sys.argv[1:]):
     config[KEY_OUTFILE_STEM],config[KEY_OUTDIR] = io.set_up_outfile_stem(args.outfile,cwd,args.input, config[KEY_OUTDIR])
     io.set_up_tempdir(args.tempdir,args.no_temp,cwd,config[KEY_OUTDIR], config)#outfile_arg, cwd, query_arg, outfile, outdir
 
-    io.pipeline_options(args.no_mask, args.no_itr_mask, args.additional_mask,args.sequence_mask, args.extract_cds, args.concatenate,config[KEY_CLADE],cwd, config)
+    io.pipeline_options(args.no_mask, args.no_itr_mask, args.additional_mask,args.sequence_mask,args.mask_phylo_flags, args.extract_cds, args.concatenate,config[KEY_CLADE],cwd, config)
 
     config[KEY_INPUT_FASTA] = io.find_query_file(cwd, config[KEY_TEMPDIR], args.input)
 

@@ -21,9 +21,13 @@ jobs:
           channels: conda-forge,bioconda,defaults
           miniforge-version: latest
       - name: Install squirrel
-        run: pip install -e .
+        run: pip install -e ".[test]"
       - name: Check squirrel version
         run: squirrel --version
+      - name: Run unit tests
+        run: pytest -v -m "not integration"
+      - name: Run integration tests
+        run: pytest -v -m integration
       - name: Run squirrel with test data
         run: squirrel squirrel/data/NC_063383.fasta 2>&1 | tee squirrel.log
       - name: Run squirrel phylo with test data

@@ -9,6 +9,7 @@ from Bio.Align.AlignInfo import SummaryInfo
 import collections
 import csv
 from squirrel.utils.config import *
+from squirrel.utils.qc_flags import get_flag_types, format_flag_types, SUPPLEMENTARY_MASK_CHAR
 import math
 import baltic as bt
 import matplotlib as mpl
@@ -524,19 +525,20 @@ def check_for_alignment_issues(alignment,outgroup_ids):
                     cns = col_counter.most_common(1)[0][0]
 
                     for j in col_dict:
-                        if len(col_dict[j]) == 1:
+                        # only real bases count as unique mutations (not N, gaps or masked sites)
+                        if j in bases and len(col_dict[j]) == 1:
                             unique_mutations[col_dict[j][0]].add(i)
                     
                     # if the snp is within a couple bases of an N, may be an issue with coverage/ alignment
                     for s in aln:
                         # if the variant itself isn't n and isn't the majority base
-                        if s[i] != "N" and s[i] != cns and s[i]!="-":
+                        if s[i] not in ["N","-",SUPPLEMENTARY_MASK_CHAR] and s[i] != cns:
                             
                             if "N" in s.seq[i-2:i+3]:
                                 snps_near_n[s.id].add(i)
 
                     for s in aln:
-                        if s[i] != "N" and s[i] != cns and s[i]!="-":
+                        if s[i] not in ["N","-",SUPPLEMENTARY_MASK_CHAR] and s[i] != cns:
                             if "-" in s.seq[i-1:i+2]:
                                 snps_near_gap[s.id].add(i)
     
@@ -580,6 +582,7 @@ def check_for_alignment_issues(alignment,outgroup_ids):
                             }
                         else:
                             sites_to_mask[site]["present_in"].append(s.id)
+                            sites_to_mask[site]["note"].add("clustered_snps")
                         
                 if s.id in snps_near_n:
                     sites = [i+1 for i in sorted(snps_near_n[s.id])]
@@ -629,7 +632,7 @@ def merge_flagged_sites(sites_to_mask,branch_reversions,branch_convergence,out_r
                             "Minimum": site,
                             "Maximum": site,
                             "Length": 1,
-                            "present_in": [f"{allele}|{branch}"],
+                            "present_in": [f"{j}|{branch}"],
                             "note": {"reversion"}
                         }
             else:
@@ -653,7 +656,7 @@ def merge_flagged_sites(sites_to_mask,branch_reversions,branch_convergence,out_r
                 sites_to_mask[site]["note"].add("convergent_snp")
 
     with open(out_report,"w") as fw:
-        writer = csv.DictWriter(fw,lineterminator="\n",fieldnames=["Name","Minimum","Maximum","Length","present_in","note"])
+        writer = csv.DictWriter(fw,lineterminator="\n",fieldnames=["Name","Minimum","Maximum","Length","present_in","note","flag_type"])
         writer.writeheader()
 
         for site in sorted(sites_to_mask):
@@ -663,7 +666,8 @@ def merge_flagged_sites(sites_to_mask,branch_reversions,branch_convergence,out_r
                 new_row["present_in"] = "many"
             else:
                 new_row["present_in"] = ";".join(row["present_in"])
-            new_row["note"] = ";".join(row["note"])
+            new_row["flag_type"] = format_flag_types(get_flag_types(row["note"]))
+            new_row["note"] = ";".join(sorted(row["note"]))
             writer.writerow(new_row)
 
 def run_phylo_snp_checks(assembly_references,config,h):
