@@ -597,7 +597,7 @@
       <table class="display nowrap" id="myTable${section_count}">
         <thead>
           <tr>
-           <% header = ["Name","note","present_in"] %>
+           <% header = ["Name","flag_type","note","present_in"] %>
             %for col in header:
               <th>${col.title().replace("_"," ")}</th>
             %endfor
@@ -608,8 +608,8 @@
           % for row in data_for_report["mask_csv"]:
             <tr>
               %for col in header:
-                %if col == "present_in":
-                  <td>${row[col].replace(";","<br>")}</td>
+                %if col in ["present_in","flag_type"]:
+                  <td>${row.get(col,"").replace(";","<br>")}</td>
                 %else:
                 <td>${row[col]}</td>
                 %endif

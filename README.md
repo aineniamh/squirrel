@@ -35,6 +35,12 @@ If you use squirrel in your research, please cite the Squirrel paper, which is n
   - [Phylogeny & Reconstruction](#phylogeny--reconstruction)
 - [Masking](#masking)
   - [Default Masking Options](#default-masking-options)
+  - [Custom Masking](#custom-masking)
+- [Phylogenetics](#phylogenetics)
+- [Quality Control](#quality-control)
+- [Output Files](#output-files)
+- [Running the tests](#running-the-tests)
+- [Full usage](#full-usage)
 ---
 
 ## Quick Start
@@ -176,9 +182,12 @@ The final alignment from squirrel has additional processing steps that includes 
 - These sites will be masked in conjunction with the default masking files
 - The format fits with the features format from Geneious and at a minimum should contain: "Maximum", "Minimum" fields
 - If squirrel is run in [QC mode](#quality-control) (`-qc`), it will flag sites that may need to be masked and produce a CSV mask file summarising the sites
+- Sites from the additional mask are masked with `?` (rather than `N`), so they can be distinguished from low-coverage Ns and the default repeat-region masking
+- If the mask file is a squirrel `suggested_mask.csv`, only sites with an `alignment` flag type (`clustered_snps`, `N_adjacent`, `gap_adjacent`) are masked by default. Sites flagged only as `phylogenetic` (`reversion`, `convergent_snp`) are skipped unless `--mask-phylo-flags` is also given. Rows with no `flag_type`/`note` information are always masked
 
 **Sequence-specific Masking** (`--sequence-mask`)
 - Mask particular sites in a problematic sequence, rather than masking out the entire column across the alignment
+- Sites are masked with `?`
 - Requires a CSV file with a `sequence` column (must match an id in the supplied FASTA file) and a `site` column (1-based position)
 - If a sequence needs multiple sites masked, specify them on separate lines with the same sequence name
 
@@ -189,7 +198,20 @@ Squirrel can run quality control (QC) on the alignment and flag certain sites to
 - <strong>Mutations that are adjacent to N bases</strong>
 The rationale for this is that N sites are usually a product of low coverage regions. Mutations that occur directly adjacent to low coverage regions may be a result of mis-alignment prior to the low coverage masking and may not be real SNPs. In squirrel, non-majority alleles that are present next to an N are flagged as potential sites for masking. 
 - <strong>Unique mutations that clump together</strong>
-If mutations are observed in only a single sequence in the genome, they are classed as unique mutations. <it>Usually</it> mutations do not clump closely together and may suggest an alignment or assembly issue. If these mutations are not shared with any other sequences, they are flagged for masking.
+If mutations are observed in only a single sequence in the genome, they are classed as unique mutations. <it>Usually</it> mutations do not clump closely together and may suggest an alignment or assembly issue. If these mutations are not shared with any other sequences, they are flagged for masking. Only real bases count as mutations: Ns, gaps and `?`-masked sites are not.
+- <strong>Mutations that are adjacent to gaps</strong>
+Non-majority alleles directly next to an alignment gap may be a result of mis-alignment around an indel and are flagged for masking.
+
+Each flagged site in the `suggested_mask.csv` output has a `note` (the specific reason(s) it was flagged) and a `flag_type`:
+- `alignment`: `clustered_snps`, `N_adjacent`, `gap_adjacent`. These are likely alignment or assembly artefacts and are masked by default when the file is supplied to `--additional-mask`
+- `phylogenetic`: `reversion`, `convergent_snp` (only produced with `--run-apobec3-phylo`). These warrant investigation but may be real biological signal, so they are only masked when `--mask-phylo-flags` is given
+
+To mask the flagged alignment sites, re-run squirrel with the suggested mask file:
+
+```bash
+squirrel <your-sequences.fasta> --additional-mask <outdir>/sequences.suggested_mask.csv
+```
+
 **Build a phylogenetic tree with specified outgroups:**
 
 ```bash
@@ -316,6 +338,12 @@ There are several options for customizing the final APOBEC3-reconstruction tree 
 
 - **`sequences.aln.report.html`** - Summary report of analysis run.
 
+### QC Files (`-qc`)
+
+- **`sequences.suggested_mask.csv`** - Sites flagged as potentially problematic, with the sequences/branches they occur in (`present_in`), the reason(s) they were flagged (`note`) and whether those reasons are `alignment` or `phylogenetic` (`flag_type`). Can be supplied directly to `--additional-mask`; see [Quality Control](#quality-control).
+
+- **`suggested_to_exclude.csv`** - Sequences with high N content (>20%) that you may want to exclude. Can be supplied to `-ex/--exclude`.
+
 ### Reconstruction Files
 
 - **`sequences.aln.tree.state`** and **`sequences.aln.tree.state_differences.csv`** - The output ancestral state reconstruction file from IQTREE2 and the compiled list of unambiguously variable sites from squirrel.
@@ -354,6 +382,19 @@ squirrel -v
 ```
 and you should see the versions of <strong>squirrel</strong>.
 
+## Running the tests
+
+Squirrel has a `pytest` test suite in `tests/`. From the repository root, with the squirrel environment activated:
+
+```bash
+pip install -e ".[test]"
+pytest                          # everything
+pytest -m "not integration"     # fast unit tests only (toy files, no external tools needed)
+pytest -m "integration and not slow"   # alignment/masking runs on the example data in test/
+```
+
+Integration tests run the full pipeline on the sequences in `test/` and are skipped automatically if minimap2, gofasta (and, for phylogenetic runs, IQ-TREE and jclusterfunk) are not installed.
+
 ## Full usage
 
 ```
@@ -380,8 +421,13 @@ Alignment options:
   --no-mask             Skip masking of repetitive regions. Default: masks repeat regions
   --no-itr-mask         Skip masking of end ITR. Default: masks ITR
   --additional-mask ADDITIONAL_MASK
-                        Masking additional sites provided as a csv. Needs columns `Maximum` and
-                        `Minimum` in 1-base.
+                        Masking additional sites provided as a csv, masked with `?`. Needs
+                        columns `Maximum` and `Minimum` in 1-base. If supplying a squirrel
+                        `suggested_mask.csv`, only alignment-related flags (clustered_snps,
+                        N_adjacent, gap_adjacent) are masked by default.
+  --mask-phylo-flags    Also mask phylogenetic flags (reversion, convergent_snp) when supplying
+                        a squirrel `suggested_mask.csv` to `--additional-mask`. Default: only
+                        mask alignment-related flags
   --sequence-mask SEQUENCE_MASK
                         Mask sites in specific sequences in the alignment as a csv, rather than
                         the whole alignment column. Needs `sequence` and `site` (1-based)

@@ -247,8 +247,9 @@ def find_sequence_mask_file(cwd,sequence_mask,config):
     return path_to_try
 
 
-def pipeline_options(no_mask, no_itr_mask, additional_mask,sequence_mask,extract_cds,concatenate,clade,cwd, config):
+def pipeline_options(no_mask, no_itr_mask, additional_mask,sequence_mask,mask_phylo_flags,extract_cds,concatenate,clade,cwd, config):
     config[KEY_NO_MASK] = no_mask
+    config[KEY_MASK_PHYLO_FLAGS] = mask_phylo_flags
     if no_itr_mask:
         if clade.startswith("cladeii"):
             config[KEY_TRIM_END] = 197209

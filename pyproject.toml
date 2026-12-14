@@ -32,6 +32,9 @@ classifiers = [
 license = "GPL-3.0-or-later"
 license-files = ["LICEN[CS]E*"]
 
+[project.optional-dependencies]
+test = ["pytest"]
+
 [project.urls]
 Homepage = "https://github.com/aineniamh/squirrel"
 Issues = "https://github.com/aineniamh/squirrel/issues"
@@ -41,3 +44,14 @@ squirrel = "squirrel.command:main"
 
 [tool.setuptools.dynamic]
 version = {attr = "squirrel.__version__"}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+markers = [
+    "integration: runs the full squirrel pipeline on example data (needs minimap2, gofasta and, for phylo tests, iqtree and jclusterfunk)",
+    "slow: long-running integration tests (phylogenetics/reconstruction)",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
